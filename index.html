@@ -1113,7 +1113,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.11.28 21:10';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.11.29 21:55';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -10103,7 +10103,25 @@ var VOC_TRACE_H = 280;      /* 따라 쓰기 칸의 최소 높이(px) */
 var VOC_TRACE_H_BOTH = 220; /* 영어와 뜻을 둘 다 쓸 때 한 칸의 최소 높이(px) */
 var VOC_TRACE_FS = 76, VOC_TRACE_FS_MIN = 36;   /* 따라 쓰기 점선 글씨 크기(px): 기본 · 긴 답일 때 최소 */
 var VOC_TRACE_INK = 0.9;    /* 따라 쓰기 한 번으로 세는 기준: 글자 수 × 글자 크기 × 이 값 만큼의 획 길이 */
-var VOC_HAND_CHUNK = 10;    /* 손글씨를 AI에게 한 번에 보내는 개수 */
+var VOC_HAND_CHUNK = 10;    /* (예전) 손글씨를 AI에게 한 번에 보내던 개수 — 지금은 안 씀 */
+var VOC_HAND_PAR = 4;       /* 손글씨를 한 장씩 따로 읽되, 동시에 보내는 개수 (브릭스 단어처럼 한 장씩 읽어야 잘 읽는다) */
+/* 손글씨 여러 장을 한 장씩 따로 AI에게 읽힌다 (서버 'hand' — 브릭스 단어 펜 칸과 같은 방법).
+   못 읽은 장은 한 번 더 읽어 본다. jobs:[{k, lang:'en'|'ko', b64}] → done(read{k:글}, failed) */
+function handReadEach(jobs, onProg, done){
+  var read = {}, failed = false, next = 0, fin = 0, N = jobs.length;
+  if(!N) return done(read, false);
+  if(!hasServer) return done(read, true);
+  function one(job, tries){
+    apiPost({action:'hand', pin:DAD_PIN, images:[{lang:job.lang, b64:job.b64}]}, function(j){
+      var t = j && j.ok ? String(job.lang === 'ko' ? (j.ko || j.en || '') : (j.en || j.ko || '')).trim() : '';
+      if(!t && tries < 1 && !(j && j.error === 'DAILY_LIMIT')) return one(job, tries + 1);
+      if(!(j && j.ok)) failed = true;
+      read[job.k] = t; fin++; if(onProg) onProg(fin, N);
+      if(next < N) one(jobs[next++], 0); else if(fin === N) done(read, failed);
+    });
+  }
+  while(next < Math.min(VOC_HAND_PAR, N)) one(jobs[next++], 0);
+}
 var VOC_KO_MIN = 2;      /* 한글 뜻: 답의 일부만 써도 이 글자 수 이상 겹치면 맞게 본다 */
 function vocs(){ return PROG.vocs || []; }
 function vocById(id){ return vocs().filter(function(v){ return v.id === id; })[0]; }
@@ -10489,17 +10507,9 @@ function startVoc(v){
       aiNote = failed ? '⚠️ AI가 글씨를 다 읽지 못했어요. 못 읽은 문제는 ❌ 로 나와요 — 아빠가 보고 ⭕ 로 바꿔 주세요.' : '';
       finishRound(); draw(); window.scrollTo(0, 0);
     }
-    (function next(){
-      if(k >= todo.length) return finish();
-      var part = todo.slice(k, k + VOC_HAND_CHUNK); k += part.length;
-      var m = document.getElementById('vcMsg'); if(m && todo.length > VOC_HAND_CHUNK) m.textContent = 'AI 선생님이 글씨를 읽고 있어요… '+Math.min(k, todo.length)+'/'+todo.length;
-      if(!hasServer){ failed = true; return finish(); }
-      apiPost({action:'handList', pin:DAD_PIN, images:part.map(function(i){ return {lang:ask[i], b64:imgs[i]}; })}, function(j){
-        if(j && j.ok && j.items) part.forEach(function(i, x){ read[i] = String(j.items[x] || '').trim(); });
-        else failed = true;
-        next();
-      });
-    })();
+    handReadEach(todo.map(function(i){ return {k:i, lang:ask[i], b64:imgs[i]}; }),
+      function(f, n){ var m = document.getElementById('vcMsg'); if(m) m.textContent = 'AI 선생님이 글씨를 읽고 있어요… '+f+'/'+n; },
+      function(r, bad){ Object.keys(r).forEach(function(i){ read[+i] = r[i]; }); failed = bad; finish(); });
   }
   /* 채점 화면에서 고른 문제 5번 따라 쓰기 (틀린 문제든 맞은 문제든) */
   function practice(i){
@@ -10817,17 +10827,9 @@ function startSbl(v){
       aiNote = failed ? '⚠️ AI가 글씨를 다 읽지 못했어요. 못 읽은 빈칸은 ❌ 로 나와요 — 아빠가 보고 ⭕ 로 바꿔 주세요.' : '';
       finishRound(); draw(); window.scrollTo(0, 0);
     }
-    (function next(){
-      if(p >= todo.length) return finish();
-      var part = todo.slice(p, p + VOC_HAND_CHUNK); p += part.length;
-      var m = document.getElementById('sbMsg'); if(m && todo.length > VOC_HAND_CHUNK) m.textContent = 'AI 선생님이 글씨를 읽고 있어요… '+Math.min(p, todo.length)+'/'+todo.length;
-      if(!hasServer){ failed = true; return finish(); }
-      apiPost({action:'handList', pin:DAD_PIN, images:part.map(function(k){ return {lang:'en', b64:imgs[k]}; })}, function(j){
-        if(j && j.ok && j.items) part.forEach(function(k, x){ read[k] = String(j.items[x] || '').trim(); });
-        else failed = true;
-        next();
-      });
-    })();
+    handReadEach(todo.map(function(k){ return {k:k, lang:'en', b64:imgs[k]}; }),
+      function(f, n){ var m = document.getElementById('sbMsg'); if(m) m.textContent = 'AI 선생님이 글씨를 읽고 있어요… '+f+'/'+n; },
+      function(r, bad){ Object.keys(r).forEach(function(k){ read[+k] = r[k]; }); failed = bad; finish(); });
   }
   function practice(k){
     var top = window.scrollY, c0 = prac[k] || 0, s = sl[k], it = items[s.i], nb = sblAns(it).length;
