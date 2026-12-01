@@ -1113,7 +1113,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.11.29 22:10';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.01 21:30';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -5329,27 +5329,57 @@ function screenQuizEdit(q){
 var PEN_PALM_MS = 1200;     /* 펜을 쓰는 동안(마지막 펜 닿음 뒤 이 시간) 손바닥·손가락 닿음은 무시(ms) */
 var PEN_LAST = 0;          /* 마지막으로 펜이 닿은 때 */
 var PEN_REACH_PX = 44;     /* 글씨 칸 바깥 이 거리(px) 안에서 펜을 대도 그 칸에 써진다 (칸 바로 위 줄을 눌러 글씨가 안 써지던 문제) */
-var PEN_PADS = [];         /* 화면에 있는 펜 칸들 {cv, start} */
-document.addEventListener('pointerdown', function(e){
-  if(e.pointerType !== 'pen' || (e.target && e.target.tagName === 'CANVAS')) return;
-  if(e.target && e.target.closest && e.target.closest('button,a,input,textarea,select,label,[contenteditable]')) return;
+var PEN_PADS = [];         /* 화면에 있는 펜 칸들 {cv, begin(pt)} */
+/* ✍️ 펜 칸은 브릭스 단어 따라쓰기 칸처럼 '터치 신호'로 글씨를 받는다.
+   (포인터 신호로 받으면 태블릿 펜이 쓰는 도중 '포인터 놓침'이 와서 획이 중간에 끊겼다)
+   터치가 없는 컴퓨터(마우스·윈도 펜)만 포인터 신호로 받는다. */
+var PEN_TOUCH = ('ontouchstart' in window);
+var PEN_ACTS = {};         /* 지금 쓰고 있는 획: 'T3'(터치 3번)·'P1'(포인터 1번) → {cv, move(pts), up()} */
+function penPt(src, t){   /* 터치·포인터를 한 모양으로 */
+  if(src === 'T'){ var pen = t.touchType === 'stylus';
+    return {k:'T'+t.identifier, type:pen ? 'pen' : 'touch', cx:t.clientX, cy:t.clientY, pr:pen && t.force > 0 ? t.force : 0.5, w:(t.radiusX || 0)*2}; }
+  return {k:'P'+t.pointerId, type:t.pointerType || 'mouse', cx:t.clientX, cy:t.clientY, pr:t.pressure || 0.5, w:t.width || 0};
+}
+function penNear(x, y){   /* 이 점에서 PEN_REACH_PX 안에 있는 가장 가까운 펜 칸 */
   PEN_PADS = PEN_PADS.filter(function(p){ return document.body.contains(p.cv); });
   var best = null, bd = 1e9;
   PEN_PADS.forEach(function(p){
     var r = p.cv.getBoundingClientRect(); if(!r.width || !r.height) return;
-    var dx = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0;
-    var dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
+    var dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+    var dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
     var d = Math.max(dx, dy); if(d <= PEN_REACH_PX && d < bd){ bd = d; best = p; }
   });
-  if(best){ e.preventDefault(); best.start(e); }
+  return best;
+}
+function penSkipEl(el){ return !el || el.tagName === 'CANVAS' || (el.closest && el.closest('button,a,input,textarea,select,label,[contenteditable]')); }
+/* 칸 바로 바깥(위 줄 등)에서 펜을 대도 그 칸에 쓴다 — 펜만 (손가락은 화면 스크롤) */
+document.addEventListener('touchstart', function(e){
+  if(penSkipEl(e.target)) return;
+  for(var i = 0; i < e.changedTouches.length; i++){ var t = e.changedTouches[i]; if(t.touchType !== 'stylus') continue;
+    var p = penNear(t.clientX, t.clientY); if(p){ e.preventDefault(); penNoSel(); p.begin(penPt('T', t)); } }
 }, {capture:true, passive:false});
-/* 지금 쓰고 있는 획 — 펜이 칸 밖(위 줄 등)에서 움직이거나 떼어도 그 칸이 받게 한다 */
-var PEN_ACTIVE = null;   /* {id, cv, move(e), up(e)} */
-['pointermove','pointerup','pointercancel'].forEach(function(t){
-  window.addEventListener(t, function(e){
-    var a = PEN_ACTIVE; if(!a || e.pointerId !== a.id || e.target === a.cv) return;   /* 칸이 직접 받으면 그쪽이 처리 */
-    if(t === 'pointermove') a.move(e); else a.up(e);
+document.addEventListener('pointerdown', function(e){
+  if(PEN_TOUCH || e.pointerType !== 'pen' || penSkipEl(e.target)) return;
+  var p = penNear(e.clientX, e.clientY); if(p){ e.preventDefault(); p.begin(penPt('P', e)); }
+}, {capture:true, passive:false});
+/* 쓰는 중인 획의 움직임·뗌은 어디서 오든(칸 밖이라도) 그 칸이 받는다 */
+window.addEventListener('touchmove', function(e){
+  var hit = false;
+  for(var i = 0; i < e.changedTouches.length; i++){ var t = e.changedTouches[i], a = PEN_ACTS['T'+t.identifier]; if(a){ a.move([penPt('T', t)]); hit = true; } }
+  if(hit && e.cancelable) e.preventDefault();
+}, {capture:true, passive:false});
+['touchend','touchcancel'].forEach(function(ty){
+  window.addEventListener(ty, function(e){
+    for(var i = 0; i < e.changedTouches.length; i++){ var a = PEN_ACTS['T'+e.changedTouches[i].identifier]; if(a) a.up(); }
   }, true);
+});
+window.addEventListener('pointermove', function(e){
+  var a = PEN_ACTS['P'+e.pointerId]; if(!a) return;
+  var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; if(!evs.length) evs = [e];
+  a.move(evs.map(function(x){ return penPt('P', x); }));
+}, true);
+['pointerup','pointercancel'].forEach(function(ty){
+  window.addEventListener(ty, function(e){ var a = PEN_ACTS['P'+e.pointerId]; if(a) a.up(); }, true);
 });
 /* 칸이 많은 화면(시험지)은 캔버스를 가볍게 — 칸이 많고 크면 태블릿에서 그리기가 늦어진다 */
 var PEN_DPR_MANY = 1.5, PEN_MANY = 4;
@@ -5395,46 +5425,48 @@ function penCanvas(cv, W, H, lang, ghost){
   }
   function redraw(){ guide(); strokes.forEach(ink); }
   redraw();
-  function pos(e){ var r = cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height}; }
-  var curType = '', curAt = 0;
-  function endStroke(drop){ if(drop && cur){ var k = strokes.indexOf(cur); if(k >= 0) strokes.splice(k, 1); } cur = null; curId = null; if(PEN_ACTIVE && PEN_ACTIVE.cv === cv) PEN_ACTIVE = null; if(drop) redraw(); }
-  function start(e){
+  function pos(pt){ var r = cv.getBoundingClientRect(); return {x:(pt.cx-r.left)*W/r.width, y:(pt.cy-r.top)*H/r.height}; }
+  var curType = '', curAt = 0;   /* curId: 지금 획의 키('T3'·'P1') */
+  function endStroke(drop){ if(drop && cur){ var k = strokes.indexOf(cur); if(k >= 0) strokes.splice(k, 1); } if(curId) delete PEN_ACTS[curId]; cur = null; curId = null; if(drop) redraw(); }
+  function begin(pt){
     var now = Date.now();
-    penNoSel();
-    if(e.pointerType === 'pen'){ PEN_LAST = now; if(cur && curType !== 'pen') endStroke(true); }   /* 손바닥이 먼저 잡은 획은 버리고 펜이 쓴다 */
-    else if(e.pointerType === 'touch'){
-      if(now - PEN_LAST < NOTE_PEN_HOLD_MS) return;   /* 펜 쓰는 중 손바닥 (두 칸 공통) */
-      if((e.width || 0) > NOTE_PALM_PX || (e.height || 0) > NOTE_PALM_PX) return;
+    if(pt.type === 'pen'){ PEN_LAST = now; if(cur && curType !== 'pen') endStroke(true); }   /* 손바닥이 먼저 잡은 획은 버리고 펜이 쓴다 */
+    else if(pt.type === 'touch'){
+      if(now - PEN_LAST < NOTE_PEN_HOLD_MS) return;   /* 펜 쓰는 중 손바닥 */
+      if(pt.w > NOTE_PALM_PX) return;
     }
-    /* 앞 획이 아직 안 끝났다고 남아 있으면(뗀 신호를 못 받음): 펜·마우스는 새로 대는 순간 앞 획을 끝내고 바로 새 획 */
-    if(cur){ if(e.pointerType !== 'touch' || now - curAt > NOTE_STUCK_MS){ endStroke(false); if(onChange) onChange(); } else return; }
-    e.preventDefault();
-    try{ cv.setPointerCapture(e.pointerId); }catch(x){}
-    curId = e.pointerId; curType = e.pointerType; curAt = now;
-    cur = {w: e.pointerType === 'pen' ? 2.4 + Math.max(0.15, e.pressure || 0.5)*3.6 : 4.2, p:[pos(e)]};
+    /* 앞 획이 아직 안 끝났다고 남아 있으면: 펜·마우스는 새로 대는 순간 앞 획을 끝내고 바로 새 획 */
+    if(cur){ if(pt.type !== 'touch' || now - curAt > NOTE_STUCK_MS){ endStroke(false); if(onChange) onChange(); } else return; }
+    curId = pt.k; curType = pt.type; curAt = now;
+    cur = {w: pt.type === 'pen' ? 2.4 + Math.max(0.15, pt.pr)*3.6 : 4.2, p:[pos(pt)]};
     strokes.push(cur); ink(cur);
-    PEN_ACTIVE = {id:e.pointerId, cv:cv, move:move, up:up};
+    PEN_ACTS[pt.k] = {cv:cv, move:move, up:up};
   }
-  cv.addEventListener('pointerdown', start);
-  PEN_PADS.push({cv:cv, start:start});
-  function move(e){
-    if(e.pointerType === 'pen') PEN_LAST = Date.now();
-    if(!cur || e.pointerId !== curId) return;
-    e.preventDefault();
+  function move(pts){
+    if(!cur) return;
+    if(curType === 'pen') PEN_LAST = Date.now();
     curAt = Date.now();
-    var evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || []; if(!evs.length) evs = [e];
     var l = cur.p[cur.p.length-1];
     ctx.save(); ctx.strokeStyle = '#1F2A44'; ctx.lineWidth = cur.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(l.x, l.y);
-    evs.forEach(function(ev){ var p = pos(ev); if(Math.abs(p.x-l.x) + Math.abs(p.y-l.y) < 0.6) return; cur.p.push(p); ctx.lineTo(p.x, p.y); l = p; });
+    pts.forEach(function(pt){ var p = pos(pt); if(Math.abs(p.x-l.x) + Math.abs(p.y-l.y) < 0.6) return; cur.p.push(p); ctx.lineTo(p.x, p.y); l = p; });
     ctx.stroke(); ctx.restore();
   }
-  cv.addEventListener('pointermove', move);
-  function up(e){ if(cur && e.pointerId === curId){ if(e.pointerType === 'pen') PEN_LAST = Date.now(); endStroke(false); if(onChange) onChange(); } }
-  cv.addEventListener('lostpointercapture', up);
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  function up(){ if(!cur) return; if(curType === 'pen') PEN_LAST = Date.now(); endStroke(false); if(onChange) onChange(); }
+  /* 터치(펜·손가락): 브릭스 따라쓰기 칸과 같은 방식 */
+  cv.addEventListener('touchstart', function(e){
+    e.preventDefault(); penNoSel();
+    for(var i = 0; i < e.changedTouches.length; i++) begin(penPt('T', e.changedTouches[i]));
+  }, {passive:false});
+  /* 마우스(그리고 터치가 없는 기기의 펜) */
+  cv.addEventListener('pointerdown', function(e){
+    if(PEN_TOUCH && e.pointerType !== 'mouse') return;   /* 터치 기기에서는 터치 신호로 받는다 */
+    e.preventDefault(); penNoSel();
+    try{ cv.setPointerCapture(e.pointerId); }catch(x){}
+    begin(penPt('P', e));
+  });
+  PEN_PADS.push({cv:cv, begin:begin});
   cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   cv.addEventListener('dragstart', function(e){ e.preventDefault(); });
-  cv.addEventListener('pointermove', function(e){ if(cur && e.pointerId === curId) penNoSel(); });
   return {
     count: function(){ return strokes.length; },
     inkLen: function(){ var n = 0; strokes.forEach(function(s){ for(var i = 1; i < s.p.length; i++) n += Math.abs(s.p[i].x - s.p[i-1].x) + Math.abs(s.p[i].y - s.p[i-1].y); }); return n; },
