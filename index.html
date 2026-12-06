@@ -819,6 +819,16 @@
   .item .ie{font-size:34px;line-height:1.1}
   .item .inm{font-size:13.5px;line-height:1.25;margin-top:3px}
   .item .isb{font-size:10.5px;color:var(--ink-soft);margin-top:2px}
+  .item.pick{opacity:1;filter:none}
+  .item .ick{position:absolute;top:7px;left:7px;width:26px;height:26px;border-radius:50%;border:3px solid #C9BFA8;background:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#fff;z-index:2}
+  .item.sel{border-color:#E03131;box-shadow:0 4px 0 #E03131}
+  .item.sel .ick{background:#E03131;border-color:#E03131}
+  .item.used.sel{filter:none;opacity:1;border-color:#E03131;box-shadow:0 4px 0 #E03131}
+  .bagpick{position:sticky;bottom:10px;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;
+    background:#FFF5F5;border:3px solid #FFA8A8;border-radius:18px;padding:10px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+  .bagpick b{flex:1 1 100%;text-align:center;font-size:16px}
+  .bagpick .btn{flex:1}
   .item.used{background:#F6F0E2;border-color:#E0D5BE;box-shadow:0 4px 0 #E0D5BE;filter:grayscale(1);opacity:.72}
   .item.used:after{content:'사용함';position:absolute;top:9px;right:-24px;transform:rotate(38deg);
     background:var(--berry);color:#fff;font-size:10px;padding:2px 26px;font-family:'Jua',sans-serif}
@@ -1113,7 +1123,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.06 18:50';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.06 18:40';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -4816,6 +4826,7 @@ function modalPrizeDraw(cb){
   };
 }
 
+var BAG_PICK = null;   /* 「골라서 지우기」 중이면 고른 아이템 key 모음 {key:1}, 아니면 null */
 function screenBag(){
   var its = bagItems();
   var un = its.filter(function(x){ return !x.used; }).length;
@@ -4856,13 +4867,16 @@ function screenBag(){
         ? '<button class="btn go wide" id="buy" style="font-size:18px">🃏 지금 바꾸기!</button>'
         : '<div class="muted" style="text-align:center">별 <b>'+(CARD_PRICE-walletStars())+'개</b> 더 모으면 바꿀 수 있어요!</div>')+
     '</div>'+
-    '<div class="sechd">🎁 얻은 아이템 <span style="font-size:13px">· 눌러서 사용 표시</span></div>';
+    '<div class="sechd" style="display:flex;align-items:center;gap:8px">🎁 얻은 아이템 <span style="font-size:13px;flex:1">· '+(BAG_PICK ? '지울 아이템을 눌러 골라요' : '눌러서 사용 표시')+'</span>'+
+      (its.length && !BAG_PICK ? '<button class="btn" id="pickOn" style="padding:6px 12px;font-size:14px">☑️ 골라서 지우기</button>' : '')+'</div>';
   if(!its.length){
     html += '<div class="card" style="text-align:center"><div style="font-size:44px">🎒</div>'+
       '<div class="muted" style="margin-top:6px">아직 비었어요.<br>테스트를 통과하거나 별을 모아 카드로 바꿔보세요!</div></div>';
   } else {
     html += '<div class="igrid">'+ its.map(function(x){
-      return '<button class="item '+(x.used?'used':'')+' '+(x.kind==='final'?'gold':'')+'" data-k="'+esc(x.key)+'">'+
+      var sel = BAG_PICK && BAG_PICK[x.key];
+      return '<button class="item '+(x.used?'used':'')+' '+(x.kind==='final'?'gold':'')+(BAG_PICK ? ' pick' : '')+(sel ? ' sel' : '')+'" data-k="'+esc(x.key)+'">'+
+        (BAG_PICK ? '<span class="ick">'+(sel ? '✓' : '')+'</span>' : '')+
         '<div class="ie">'+x.e+'</div>'+
         '<div class="inm">'+esc(x.n)+'</div>'+
         '<div class="isb">'+esc(x.sub)+'</div>'+
@@ -4870,11 +4884,30 @@ function screenBag(){
     }).join('') +'</div>';
   }
   var usedN = its.filter(function(x){ return x.used; }).length;
-  if(usedN) html += '<button class="btn wide" id="delUsed" style="margin-top:12px">🗑️ 사용한 아이템 '+usedN+'개 모두 영구 삭제 (아빠)</button>';
+  if(BAG_PICK){
+    var pn = Object.keys(BAG_PICK).length;
+    html += '<div class="bagpick"><b>🗑️ 고른 아이템 <span id="pickN">'+pn+'</span>개</b>'+
+      '<button class="btn" id="pickAll">모두 고르기</button>'+
+      '<button class="btn" id="pickOff">취소</button>'+
+      '<button class="btn" id="pickDel" style="flex:1 1 100%;font-size:17px;padding:12px;background:#FFE3E3;border-color:#E03131;color:#C92A2A">🗑️ 고른 아이템 영구 삭제 (아빠)</button></div>';
+  }
+  else if(usedN) html += '<button class="btn wide" id="delUsed" style="margin-top:12px">🗑️ 사용한 아이템 '+usedN+'개 모두 영구 삭제 (아빠)</button>';
   html += '<div class="muted" style="text-align:center;margin-top:12px;line-height:1.6">'+
     '아빠가 실제로 해주면 아이템을 눌러 <b>사용함</b>으로 바꿔요.<br>사용한 아이템을 되돌리거나 <b>영구 삭제</b>하려면 <b>아빠 비밀번호</b>가 필요해요.</div>';
   app.innerHTML = html;
-  document.getElementById('back').onclick = screenHome;
+  document.getElementById('back').onclick = function(){ BAG_PICK = null; screenHome(); };
+  if(document.getElementById('pickOn')) document.getElementById('pickOn').onclick = function(){ BAG_PICK = {}; beep([600],.04); screenBag(); };
+  if(document.getElementById('pickOff')) document.getElementById('pickOff').onclick = function(){ BAG_PICK = null; screenBag(); };
+  if(document.getElementById('pickAll')) document.getElementById('pickAll').onclick = function(){
+    var all = bagItems(), allOn = all.every(function(y){ return BAG_PICK[y.key]; });
+    BAG_PICK = {}; if(!allOn) all.forEach(function(y){ BAG_PICK[y.key] = 1; });
+    screenBag();
+  };
+  if(document.getElementById('pickDel')) document.getElementById('pickDel').onclick = function(){
+    var list = bagItems().filter(function(y){ return BAG_PICK[y.key]; });
+    if(!list.length){ noSound(); toast('지울 아이템을 먼저 골라요'); return; }
+    askDel(list);
+  };
   if(document.getElementById('buy')) document.getElementById('buy').onclick = function(){
     /* 별이 얼마나 줄어드는지 보여주고 한 번 물어본다 */
     var after = walletStars() - CARD_PRICE;
@@ -4906,12 +4939,12 @@ function screenBag(){
     dadGate(function(){
       var one = list.length === 1;
       var ok = openMod('<div style="font-size:54px">🗑️</div><h2>영구 삭제할까요?</h2>'+
-        '<p>'+(one ? list[0].e+' <b>'+esc(list[0].n)+'</b>을(를)' : '사용한 아이템 <b>'+list.length+'개</b>를')+' 가방에서 <b>아예 지워요</b>.<br>'+
+        '<p>'+(one ? list[0].e+' <b>'+esc(list[0].n)+'</b>을(를)' : '아이템 <b>'+list.length+'개</b>를')+' 가방에서 <b>아예 지워요</b>.<br>'+
         '<span class="muted">지우면 되돌릴 수 없어요. 쓴 별은 돌아오지 않아요.</span></p>'+
         '<button class="btn wide" id="dy" style="font-size:18px;padding:14px;margin-bottom:9px;background:#FFE3E3;border-color:#E03131;color:#C92A2A">🗑️ 영구 삭제</button>'+
         '<button class="btn wide" id="dn">취소</button>');
       ok.querySelector('#dn').onclick = function(){ beep([500],.06); ok.remove(); screenBag(); };
-      ok.querySelector('#dy').onclick = function(){ ok.remove(); list.forEach(delItem); saveProgress(); beep([300],.08); toast('🗑️ 지웠어요'); screenBag(); };
+      ok.querySelector('#dy').onclick = function(){ ok.remove(); list.forEach(delItem); BAG_PICK = null; saveProgress(); beep([300],.08); toast('🗑️ '+list.length+'개 지웠어요'); screenBag(); };
     }, screenBag, '아이템을 영구 삭제하려면 아빠 비밀번호가 필요해요 🙂');
   }
   if(document.getElementById('delUsed')) document.getElementById('delUsed').onclick = function(){
@@ -4920,6 +4953,14 @@ function screenBag(){
   on('.item', function(){
     var x = bagItems().filter(function(y){ return y.key===this.dataset.k; }.bind(this))[0];
     if(!x) return;
+    if(BAG_PICK){   /* 골라서 지우기: 눌러서 고르기/풀기 */
+      if(BAG_PICK[x.key]) delete BAG_PICK[x.key]; else BAG_PICK[x.key] = 1;
+      var on1 = !!BAG_PICK[x.key]; this.classList.toggle('sel', on1);
+      var ck = this.querySelector('.ick'); if(ck) ck.textContent = on1 ? '✓' : '';
+      var n = document.getElementById('pickN'); if(n) n.textContent = Object.keys(BAG_PICK).length;
+      beep([on1 ? 700 : 500],.04);
+      return;
+    }
     if(x.used){
       /* 이미 쓴 아이템: 되살리기 또는 영구 삭제 (둘 다 아빠만, 매번 비밀번호) */
       var m = openMod('<div style="font-size:54px">'+x.e+'</div><h2>'+esc(x.n)+'</h2>'+
