@@ -1123,7 +1123,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.06 18:40';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.06 19:05';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -2516,10 +2516,13 @@ function specPassed(id){ return !!(PROG.spec && PROG.spec[id] && PROG.spec[id].p
    다 맞을 때까지 순서를 섞어 반복. 한 번에 다 맞으면 별 1개.
    ========================================================= */
 var STAR_QUIZ = 1;   /* (옛 진도 호환용) 예전에 고정으로 주던 별 */
-/* 단어/문장 테스트를 통과하면 별을 '뽑는다'. 1~5개 중 랜덤.
+/* 단어/문장 테스트를 통과하면 별을 '뽑는다'. 1~3개 중 랜덤.
    범위를 바꾸시려면 아래 두 숫자만 고치세요. */
 var STAR_PICK_MIN = 1;
-var STAR_PICK_MAX = 5;
+var STAR_PICK_MAX = 3;
+/* ⭐ 모든 별 뽑기의 최대 개수 — 어떤 뽑기든 1~이 숫자 안에서 랜덤 (아빠가 주는 별은 따로) */
+var STAR_DRAW_CAP = 3;
+function starHi(n){ return Math.max(1, Math.min(+n || STAR_DRAW_CAP, STAR_DRAW_CAP)); }
 function pickStars(){
   return STAR_PICK_MIN + Math.floor(Math.random() * (STAR_PICK_MAX - STAR_PICK_MIN + 1));
 }
@@ -4837,7 +4840,7 @@ function screenBag(){
       '<div class="pill">'+un+'개</div>'+
     '</div>'+
     '<div class="wallet">'+
-      '<div class="wcard"><b>⭐ '+walletStars()+'</b><small>지금 가진 별</small></div>'+
+      '<button class="wcard" id="wAdj" style="cursor:pointer;font:inherit;border:0"><b>⭐ '+walletStars()+'</b><small>지금 가진 별 ✏️</small></button>'+
       '<div class="wcard"><b style="color:var(--grape)">'+(lvProg().max ? '🏆' : lvProg().left)+'</b><small>'+(lvProg().max ? '최고 레벨!' : '다음 레벨까지')+'</small></div>'+
       '<div class="wcard"><b style="color:#16A34A">'+cards().length+'</b><small>축구카드</small></div>'+
     '</div>'+
@@ -4896,6 +4899,44 @@ function screenBag(){
     '아빠가 실제로 해주면 아이템을 눌러 <b>사용함</b>으로 바꿔요.<br>사용한 아이템을 되돌리거나 <b>영구 삭제</b>하려면 <b>아빠 비밀번호</b>가 필요해요.</div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = function(){ BAG_PICK = null; screenHome(); };
+  /* ⭐ 지금 가진 별 고치기 (아빠만) — 쓴 별 기록(PROG.spent)을 바꿔서 지갑만 늘리고 줄인다. 레벨(모은 별)은 그대로. */
+  document.getElementById('wAdj').onclick = function(){
+    dadGate(function(){
+      var d = 0, ov;
+      function view(){
+        var now = walletStars(), to = Math.max(0, now + d);
+        ov.querySelector('#wNow').innerHTML = '⭐ '+now+' → <b style="color:'+(d>0?'#2B8A3E':d<0?'#C92A2A':'inherit')+'">'+to+'</b>';
+        ov.querySelector('#wD').textContent = (d>0?'+':'')+d;
+        ov.querySelector('#wOk').disabled = !d;
+      }
+      ov = openMod('<div style="font-size:50px">⭐</div><h2>지금 가진 별 고치기</h2>'+
+        '<p class="muted">늘리거나 줄여도 <b>레벨은 그대로</b>예요.</p>'+
+        '<div class="card" style="font-size:22px;margin-bottom:10px" id="wNow"></div>'+
+        '<div style="font-size:30px;font-weight:900;margin-bottom:8px" id="wD">0</div>'+
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:8px">'+
+          [-100,-10,-1,1,10,100].map(function(n){ return '<button class="btn" data-wd="'+n+'" style="font-size:18px;padding:12px;'+(n<0?'color:#C92A2A':'color:#2B8A3E')+'">'+(n>0?'+':'')+n+'</button>'; }).join('')+
+        '</div>'+
+        '<button class="btn wide" id="wIn" style="margin-bottom:9px">⌨️ 숫자로 넣기</button>'+
+        '<button class="btn go wide" id="wOk" style="font-size:19px;padding:15px;margin-bottom:9px">✅ 저장</button>'+
+        '<button class="btn wide" id="wNo">취소</button>');
+      Array.prototype.forEach.call(ov.querySelectorAll('[data-wd]'), function(bt){
+        bt.onclick = function(){ d += +bt.dataset.wd; if(walletStars() + d < 0) d = -walletStars(); beep([d>=0?700:450],.04); view(); };
+      });
+      ov.querySelector('#wIn').onclick = function(){
+        var v = prompt('지금 가진 별을 몇 개로 할까요? (지금 '+walletStars()+'개)', String(walletStars()+d));
+        if(v === null) return; v = parseInt(String(v).replace(/[^0-9]/g,''), 10);
+        if(isNaN(v)){ noSound(); return; }
+        d = v - walletStars(); view();
+      };
+      ov.querySelector('#wNo').onclick = function(){ beep([500],.06); ov.remove(); screenBag(); };
+      ov.querySelector('#wOk').onclick = function(){
+        if(!d) return;
+        PROG.spent = spentStars() - d; saveProgress();
+        ov.remove(); if(d > 0) starSound(); else beep([400],.08); toast('⭐ '+(d>0?'+':'')+d+'개'); screenBag();
+      };
+      view();
+    }, screenBag, '지금 가진 별을 고치려면 아빠 비밀번호가 필요해요 🙂');
+  };
   if(document.getElementById('pickOn')) document.getElementById('pickOn').onclick = function(){ BAG_PICK = {}; beep([600],.04); screenBag(); };
   if(document.getElementById('pickOff')) document.getElementById('pickOff').onclick = function(){ BAG_PICK = null; screenBag(); };
   if(document.getElementById('pickAll')) document.getElementById('pickAll').onclick = function(){
@@ -6055,7 +6096,7 @@ function sentStars(){ return sents().reduce(function(a,s){ return a + (s.done ? 
    순서대로 진행, 맞히면 통과 / 틀리면 5번 따라쓰기, 다 통과하면 별 1~20개 뽑기. */
 var MM_TIMES = 5;          /* 틀렸을 때 따라 쓰는 횟수 */
 var MM_STAR_MIN = 1;       /* 미매말 다 통과 시 뽑는 별 최소 */
-var MM_STAR_MAX = 20;      /* 미매말 다 통과 시 뽑는 별 최대 */
+var MM_STAR_MAX = 3;       /* 미매말 다 통과 시 뽑는 별 최대 (STAR_DRAW_CAP 넘지 않게) */
 function mimemal(){ return PROG.mimemal || []; }
 function mmById(id){ return mimemal().filter(function(m){ return m.id===id; })[0]; }
 function mmStars(){ return mimemal().reduce(function(a,m){ return a + (m.done ? (m.stars||0) : 0); }, 0); }
@@ -7693,7 +7734,7 @@ function screenOrigList(note){
     (note ? '<div class="ognotice" role="status">'+esc(note)+'</div>' : '')+
     '<details class="ogrules"><summary><span>🖼️ <b>그림만 보고</b> 영어 문장 읽기·쓰기!</span><span class="ogrules-q">❓ 규칙</span></summary>'+
       '<div class="kidtxt">그림을 보고 문장을 쓰고, 다 쓰면 👨 아빠가 채점해요.<br>⭕면 다음 그림, ❌면 정답과 비교하고 <b>그 그림은 나중에 다시</b> 써요.<br>'+
-        '<b>전체 시험</b>을 다 통과하면 ⭐ 1~'+STAR_ORIG+'개 (다시 도전은 ⭐ '+STAR_ORIG_RE_LO+'~'+STAR_ORIG_RE_HI+'개)를 뽑아요!<br>'+
+        '<b>전체 시험</b>을 다 통과하면 ⭐ 1~'+starHi(STAR_ORIG)+'개 (다시 도전은 ⭐ '+STAR_ORIG_RE_LO+'~'+STAR_ORIG_RE_HI+'개)를 뽑아요!<br>'+
         '<b>연습</b>은 고른 그림만 하고, 정답을 볼 수 있어요.</div>'+
     '</details>'+
     '<div class="ogrw" role="group" aria-label="시험 방법 고르기">'+
@@ -7708,7 +7749,7 @@ function screenOrigList(note){
       html += '<div class="qzrow">'+
         '<button class="qzbk '+(s.done?'done':'')+'" data-id="'+esc(s.id)+'" style="flex:1">'+
           '<div class="ico">'+(s.done?'🏆':esc(s.e||'📘'))+'</div>'+
-          '<div class="t"><b>'+esc(s.t)+'</b><small>그림 '+(s.items||[]).length+'개'+(s.done?' · ✅ ⭐'+(s.stars||STAR_ORIG)+' 받음 · 다시 도전 OK':' · ⭐1~'+STAR_ORIG)+'</small>'+
+          '<div class="t"><b>'+esc(s.t)+'</b><small>그림 '+(s.items||[]).length+'개'+(s.done?' · ✅ ⭐'+(s.stars||STAR_ORIG)+' 받음 · 다시 도전 OK':' · ⭐1~'+starHi(STAR_ORIG))+'</small>'+
             (pendFind('orig:'+s.id) ? '<span class="pendtag">🎁 별 뽑기 남았어요! 눌러서 뽑기</span>'
               : (origRunGet(s.id) ? '<span class="runtag">▶ '+(origRunGet(s.id).i+1)+'번째 그림부터 이어서 할 수 있어요</span>' : ''))+'</div>'+
           '<div class="ogarrow" aria-hidden="true">▶</div>'+
@@ -8246,8 +8287,8 @@ function startOrig(set, ids, preImgs, startAt, fails0, mode){
                 new Array(justGot+1).join('⭐')+'<br><b>별 '+justGot+'개</b>를 받았어요!</div>'
             : '<div class="card" style="margin-bottom:12px;background:#FFF8E6">'+
                 (reMode
-                  ? '🔁 <b>다시 도전 성공!</b> 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!'
-                  : '🎖️ <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!')+'</div>'+
+                  ? '🔁 <b>다시 도전 성공!</b> 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!'
+                  : '🎖️ <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!')+'</div>'+
                 '<button class="drawbtn" id="sdraw">'+
                   '<span class="spk" style="left:14px;top:10px">✨</span>'+
                   '<span class="spk" style="right:16px;top:12px;animation-delay:.5s">⭐</span>'+
@@ -8347,7 +8388,7 @@ function screenSpecials(){
     '</div>'+
     '<div class="card" style="margin-bottom:12px;text-align:center">'+
       '<div style="font-size:16px">📘 책 그림과 문장을 보며 <b>끊기지 않게</b> 읽어요!</div>'+
-      '<div class="muted" style="margin-top:5px">모르는 단어를 누르면 <b>소리</b>와 <b>뜻</b>이 아래에 나와요.<br>한 권을 다 읽으면 별 <b style="color:var(--mango-ink)">1~'+STAR_PAPER+'개</b>를 뽑아요!</div>'+
+      '<div class="muted" style="margin-top:5px">모르는 단어를 누르면 <b>소리</b>와 <b>뜻</b>이 아래에 나와요.<br>한 권을 다 읽으면 별 <b style="color:var(--mango-ink)">1~'+starHi(STAR_PAPER)+'개</b>를 뽑아요!</div>'+
     '</div>';
   if(!SHELF && SPECIALS.length) html += '<div class="sechd">🌟 앱 안의 시 — 화면으로 읽어요</div>';
   SPECIALS.forEach(function(sp){
@@ -8356,7 +8397,7 @@ function screenSpecials(){
     html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'+
       '<button class="spbtn '+(done?'done':'')+'" data-id="'+sp.id+'" style="flex:1;margin:0">'+
         '<div class="ico">'+sp.e+'</div>'+
-        '<div class="t"><b>'+esc(sp.t)+(done?' 🏆':'')+'</b><small>'+esc(sp.ko)+' · '+sp.st.length+'연 '+(sp.st.length*4)+'줄 · ⭐1~'+STAR_SPEC+'</small></div>'+
+        '<div class="t"><b>'+esc(sp.t)+(done?' 🏆':'')+'</b><small>'+esc(sp.ko)+' · '+sp.st.length+'연 '+(sp.st.length*4)+'줄 · ⭐1~'+starHi(STAR_SPEC)+'</small></div>'+
         '<div style="font-size:20px">'+(done?'✅':'▶')+'</div>'+
       '</button>'+
       '<button class="delx" data-delsp="'+sp.id+'" title="숨기기">🗑</button>'+
@@ -8373,7 +8414,7 @@ function screenSpecials(){
       '<button class="pbk '+(b.done?'done':'')+'" data-pid="'+esc(b.id)+'" style="flex:1;margin:0">'+
         '<div class="ico">'+b.e+'</div>'+
         '<div class="t"><b>'+esc(b.t)+(b.done?' 🏆':'')+'</b>'+
-          '<small>'+esc(b.by)+' · '+b.read+'/'+b.pages+'쪽 · ⭐'+STAR_PAPER+'</small></div>'+
+          '<small>'+esc(b.by)+' · '+b.read+'/'+b.pages+'쪽 · ⭐1~'+starHi(STAR_PAPER)+'</small></div>'+
         '<div style="font-size:20px">'+(b.done?'✅':'▶')+'</div>'+
       '</button>'+
       '<button class="delx" data-delpb="'+esc(b.id)+'" title="삭제">🗑</button>'+
@@ -8730,8 +8771,8 @@ function screenPaper(b){
                 new Array(justGot+1).join('⭐')+'<br><b>별 '+justGot+'개</b>를 받았어요!</div>'
             : '<div class="card" style="margin-bottom:12px;background:#FFF8E6">'+
                 (reMode
-                  ? '🔁 <b>다시 읽기 성공!</b> 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!'
-                  : '🏆 <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!')+'</div>'+
+                  ? '🔁 <b>다시 읽기 성공!</b> 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!'
+                  : '🏆 <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!')+'</div>'+
                 '<button class="drawbtn" id="pdraw">'+
                   '<span class="spk" style="left:14px;top:10px">✨</span>'+
                   '<span class="spk" style="right:16px;top:12px;animation-delay:.5s">⭐</span>'+
@@ -9066,8 +9107,8 @@ function screenSpecial(sp){
                 new Array(justGot+1).join('⭐')+'<br><b>별 '+justGot+'개</b>를 받았어요!</div>'
             : '<div class="card" style="margin-bottom:12px;background:#FFF8E6">'+
                 (reMode
-                  ? '🔁 <b>다시 도전 성공!</b> 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!'
-                  : '🎖️ <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+hi+'개</b>를 뽑을 수 있어요!')+'</div>'+
+                  ? '🔁 <b>다시 도전 성공!</b> 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!'
+                  : '🎖️ <b>새 트로피</b>! 그리고 별 <b>'+lo+'~'+starHi(hi)+'개</b>를 뽑을 수 있어요!')+'</div>'+
                 '<button class="drawbtn" id="sdraw">'+
                   '<span class="spk" style="left:14px;top:10px">✨</span>'+
                   '<span class="spk" style="right:16px;top:12px;animation-delay:.5s">⭐</span>'+
@@ -11501,7 +11542,7 @@ function todayHtml(){
 }
 function bindPendHome(){ hwBind(); on('.pendgo', function(){ var p = pendFind(this.dataset.pk); if(p) pendDraw(p, function(){ screenHome(); }); }); }
 function modalStarDraw(cb, min, max){
-  min = min || STAR_PICK_MIN; max = max || STAR_PICK_MAX;
+  min = min || STAR_PICK_MIN; max = starHi(max || STAR_PICK_MAX); min = Math.min(min, max);
   function roll(){ return min + Math.floor(Math.random() * (max - min + 1)); }
   var got = roll();
   var ov = openMod(
