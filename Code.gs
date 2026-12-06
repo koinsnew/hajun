@@ -240,7 +240,7 @@ var OCR_MODEL = 'gemini-2.5-flash';
 var OCR_FALLBACK_MODEL = 'gemini-3.5-flash-lite';   // 기본 모델이 붐빌 때 대신 쓰는 모델
 var OCR_DAILY_MAX = 60;
 var OCR_KEY_PROP = 'GEMINI_API_KEY';
-var OCR_PIN_PROP = 'OCR_PIN';          // 비워두면 index.html 의 DAD_PIN(기본 7084)과 비교
+var OCR_PIN_PROP = 'OCR_PIN';          // 비워두면 index.html 의 DAD_PIN(기본 2353)과 비교
 
 function setGeminiKey() {
   var KEY = 'YOUR_KEY';   // ← 여기에 API 키를 붙여넣고 이 함수를 한 번 실행하세요
@@ -353,7 +353,7 @@ var OCR_PROMPTS = {
 
 function ocrScan(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var kind = req.kind;
   if (!OCR_PROMPTS[kind]) return { error: 'BAD_KIND' };
@@ -486,7 +486,7 @@ var HANGUL_PROMPT =
 
 function hangulPron(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var lines = (req.lines || []).map(function (x) { return String(x || '').trim(); }).slice(0, 60);
   if (!lines.length) return { ok: true, lines: [] };
@@ -532,7 +532,7 @@ var WORD_PROMPT =
 
 function wordInfo(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var word = String(req.word || '').replace(/[^A-Za-z']/g, '').slice(0, 40);
   if (!word) return { error: 'EMPTY' };
@@ -575,7 +575,7 @@ var TRANS_PROMPT =
 
 function transSentence(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var text = String(req.text || '').replace(/\s+/g, ' ').trim().slice(0, 400);
   if (!text) return { error: 'EMPTY' };
@@ -625,7 +625,7 @@ function authorizeDrive() { var f = _origFolder(true); return 'OK ' + f.getId();
 
 function _origKeyOk(k) { return /^o_[A-Za-z0-9_-]{3,90}$/.test(String(k || '')); }
 function _pinOk(req) {
-  var want = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var want = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   return String(req.pin || '') === want;
 }
 
@@ -687,7 +687,7 @@ var HAND_PROMPT =
   '4) 반드시 JSON 하나만: {"en":"영어 이미지에서 읽은 글자","ko":"한글 이미지에서 읽은 글자"} (해당 이미지가 없으면 빈 문자열)';
 function handRead(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var imgs = (req.images || []).filter(function (x) { return x && x.b64; }).slice(0, 2);
   if (!imgs.length) return { error: 'NO_IMAGE' };
@@ -1004,7 +1004,7 @@ var REPORT_PROMPT =
   '⑥ 그 책의 내용을 확실히 알지 못하면 지어내지 말고 {"known":false} 만 답한다.\n[책 제목] ';
 function bookReport(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var title = String(req.title || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 120);
   if (title.length < 2) return { error: 'NO_TITLE' };
@@ -1058,7 +1058,7 @@ var HAND_LIST_PROMPT =
   '4) 글자가 없거나 전혀 못 읽겠으면 그 칸은 빈 문자열.';
 function handList(req) {
   if (!_hasOcrKey()) return { error: 'NO_KEY' };
-  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '7084';
+  var pinWant = PropertiesService.getScriptProperties().getProperty(OCR_PIN_PROP) || '2353';
   if (String(req.pin || '') !== pinWant) return { error: 'BAD_PIN' };
   var imgs = (req.images || []).filter(function (x) { return x && x.b64; }).slice(0, HAND_LIST_MAX);
   if (!imgs.length) return { error: 'NO_IMAGE' };

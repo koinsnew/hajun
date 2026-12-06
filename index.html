@@ -1113,7 +1113,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.01 21:30';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.06 18:30';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -2988,7 +2988,7 @@ function testStars(){ return passedCount() * STAR_TEST; }
 function bookStars(){ return books().filter(function(L){ return bookRead(L.id)>0; }).length * STAR_BOOK; }
 function specStars(){ var s = PROG.spec || {}, n = 0; for(var k in s){ var r = s[k]; if(r && r.passed) n += (r.stars||STAR_SPEC); } return n; }   /* 시 목록이 없어져도 받은 별은 그대로 */
 /* 아빠가 주는 별 (심부름·약속 지키기 등) */
-var DAD_PIN = '7084';      /* 아빠 비밀번호 — 바꾸시려면 이 줄만 고치세요 */
+var DAD_PIN = '2353';      /* 아빠 비밀번호 — 바꾸시려면 이 줄만 고치세요 */
 var MAX_BONUS = 5;         /* 한 번에 줄 수 있는 최대 별 — 바꾸시려면 이 숫자만 */
 var BONUS_STARS = 5;       /* 처음 골라져 있는 개수 */
 var CARD_PRICE = 100;      /* 축구카드 1장 값 */
@@ -3075,6 +3075,13 @@ function bagItems(){
     out.push({key:'z'+pz.id, e:k.e, n:k.n, sub:'⚽ 페널티킥 상품', used:!!pz.used, kind:'prize', zid:pz.id});
   });
   return out;
+}
+/* 🗑️ 아이템 영구 삭제 (아빠만) — 가방에서 아예 없앤다. 쓴 별(PROG.spent)은 그대로라 별이 돌아오지 않는다. */
+function delItem(it){
+  if(it.kind==='draw') PROG.draws = draws().filter(function(r){ return r.id!==it.did; });
+  else if(it.kind==='slot') PROG.rewards = (PROG.rewards||[]).filter(function(r){ return r.s!==it.si; });
+  else if(it.kind==='card') PROG.cards = cards().filter(function(c){ return c.id!==it.cid; });
+  else if(it.kind==='prize') PROG.prizes = pkPrizes().filter(function(z){ return z.id!==it.zid; });
 }
 function useItem(it){
   if(it.kind==='draw'){ draws().forEach(function(r){ if(r.id===it.did) r.used = !r.used; }); }
@@ -4852,8 +4859,10 @@ function screenBag(){
       '</button>';
     }).join('') +'</div>';
   }
+  var usedN = its.filter(function(x){ return x.used; }).length;
+  if(usedN) html += '<button class="btn wide" id="delUsed" style="margin-top:12px">🗑️ 사용한 아이템 '+usedN+'개 모두 영구 삭제 (아빠)</button>';
   html += '<div class="muted" style="text-align:center;margin-top:12px;line-height:1.6">'+
-    '아빠가 실제로 해주면 아이템을 눌러 <b>사용함</b>으로 바꿔요.<br>사용한 아이템을 되돌리려면 <b>아빠 비밀번호</b>가 필요해요.</div>';
+    '아빠가 실제로 해주면 아이템을 눌러 <b>사용함</b>으로 바꿔요.<br>사용한 아이템을 되돌리거나 <b>영구 삭제</b>하려면 <b>아빠 비밀번호</b>가 필요해요.</div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
   if(document.getElementById('buy')) document.getElementById('buy').onclick = function(){
@@ -4882,20 +4891,46 @@ function screenBag(){
       '<button class="btn primary wide" id="ok" style="font-size:19px;padding:16px">야호! 🎉</button>');
     ov.querySelector('#ok').onclick = function(){ ov.remove(); screenBag(); };
   }
+  /* 영구 삭제: 아빠 비밀번호 → 한 번 더 확인 → 가방에서 없앰 */
+  function askDel(list){
+    dadGate(function(){
+      var one = list.length === 1;
+      var ok = openMod('<div style="font-size:54px">🗑️</div><h2>영구 삭제할까요?</h2>'+
+        '<p>'+(one ? list[0].e+' <b>'+esc(list[0].n)+'</b>을(를)' : '사용한 아이템 <b>'+list.length+'개</b>를')+' 가방에서 <b>아예 지워요</b>.<br>'+
+        '<span class="muted">지우면 되돌릴 수 없어요. 쓴 별은 돌아오지 않아요.</span></p>'+
+        '<button class="btn wide" id="dy" style="font-size:18px;padding:14px;margin-bottom:9px;background:#FFE3E3;border-color:#E03131;color:#C92A2A">🗑️ 영구 삭제</button>'+
+        '<button class="btn wide" id="dn">취소</button>');
+      ok.querySelector('#dn').onclick = function(){ beep([500],.06); ok.remove(); screenBag(); };
+      ok.querySelector('#dy').onclick = function(){ ok.remove(); list.forEach(delItem); saveProgress(); beep([300],.08); toast('🗑️ 지웠어요'); screenBag(); };
+    }, screenBag, '아이템을 영구 삭제하려면 아빠 비밀번호가 필요해요 🙂');
+  }
+  if(document.getElementById('delUsed')) document.getElementById('delUsed').onclick = function(){
+    askDel(bagItems().filter(function(y){ return y.used; }));
+  };
   on('.item', function(){
     var x = bagItems().filter(function(y){ return y.key===this.dataset.k; }.bind(this))[0];
     if(!x) return;
     if(x.used){
-      /* 이미 쓴 아이템을 되살리는 건 아빠만 (매번 비밀번호) */
-      dadGate(function(){ useItem(x); beep([700],.05); toast('↩️ 다시 쓸 수 있어요'); screenBag(); }, screenBag, '사용한 아이템을 되돌리려면 아빠 비밀번호가 필요해요 🙂');
+      /* 이미 쓴 아이템: 되살리기 또는 영구 삭제 (둘 다 아빠만, 매번 비밀번호) */
+      var m = openMod('<div style="font-size:54px">'+x.e+'</div><h2>'+esc(x.n)+'</h2>'+
+        '<p class="muted">이미 사용한 아이템이에요.</p>'+
+        '<button class="btn go wide" id="ur" style="font-size:18px;padding:14px;margin-bottom:9px">↩️ 다시 쓸 수 있게 (아빠)</button>'+
+        '<button class="btn wide" id="ud" style="margin-bottom:9px;color:#C92A2A">🗑️ 영구 삭제 (아빠)</button>'+
+        '<button class="btn wide" id="uc">닫기</button>');
+      m.querySelector('#uc').onclick = function(){ beep([500],.06); m.remove(); };
+      m.querySelector('#ur').onclick = function(){ m.remove();
+        dadGate(function(){ useItem(x); beep([700],.05); toast('↩️ 다시 쓸 수 있어요'); screenBag(); }, screenBag, '사용한 아이템을 되돌리려면 아빠 비밀번호가 필요해요 🙂'); };
+      m.querySelector('#ud').onclick = function(){ m.remove(); askDel([x]); };
       return;
     }
     var ask = openMod('<div style="font-size:54px">'+x.e+'</div><h2>'+esc(x.n)+'</h2>'+
       '<p>이 아이템을 <b>사용함</b>으로 바꿀까요?<br><span class="muted">한번 쓰면 되돌릴 때 <b>아빠 비밀번호</b>가 필요해요.</span></p>'+
       '<button class="btn go wide" id="uy" style="font-size:19px;padding:16px;margin-bottom:9px">✅ 사용했어요</button>'+
-      '<button class="btn wide" id="un">아직 안 썼어요</button>');
+      '<button class="btn wide" id="un" style="margin-bottom:9px">아직 안 썼어요</button>'+
+      '<button class="btn wide" id="ud" style="font-size:14px;color:#C92A2A">🗑️ 영구 삭제 (아빠)</button>');
     ask.querySelector('#un').onclick = function(){ beep([500],.06); ask.remove(); };
     ask.querySelector('#uy').onclick = function(){ ask.remove(); useItem(x); beep([700],.05); toast('✅'); screenBag(); };
+    ask.querySelector('#ud').onclick = function(){ ask.remove(); askDel([x]); };
   });
 
   /* 🎁 보상 뽑기 (별 100개) */
