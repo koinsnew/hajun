@@ -1113,7 +1113,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.06 18:30';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.06 18:50';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -2796,8 +2796,18 @@ var hasServer = !!GAS_URL;   /* API 주소가 있으면 서버 저장이 켜진�
 function localLoad(){
   try{ var r=localStorage.getItem('phonics'); if(r) PROG=JSON.parse(r); }catch(e){ ERRS.push('localStorage: '+e); }
 }
+/* ⬆️ 레벨 처음부터 (아빠 요청, 한 번만): 이 표시가 없는 진도를 받으면 그때까지 모은 별을 시작점(lvBase)으로 삼아 Lv.0(하준 카드)부터 다시.
+   별(지갑)·가방·책은 그대로. 다시 하려면 LV_RESET_ID 만 새 값으로 바꾸면 된다. */
+var LV_RESET_ID = '20261206';
+function lvResetApply(){
+  if(!PROG || PROG.lvResetId === LV_RESET_ID) return false;
+  var t; try{ t = totalStars(); }catch(e){ return false; }
+  PROG.lvBase = t; PROG.lvPad = 0; PROG.lvHi = 0; PROG.lvSeen = LV_START; PROG.lvResetId = LV_RESET_ID;
+  return true;
+}
 function applyProg(){
   normProg();
+  try{ if(lvResetApply()) setTimeout(saveProgress, 0); }catch(e){}
   RATE = PROG.rate || 0.9;
   try{ TTSMODE=PROG.tts.mode; AIVOICE=PROG.tts.voice; NATVOICE = typeof PROG.tts.nat === 'string' ? PROG.tts.nat : NATVOICE_DEF; GEMVOICE = PROG.tts.gv || 'Kore'; pickVoice(); }catch(e){ ERRS.push('voice: '+e); }
 }
