@@ -165,6 +165,8 @@
     padding:22px 10px;margin:12px 0;min-height:84px;display:flex;align-items:center;justify-content:center;gap:8px}
   .reel.hit{border-style:solid;border-color:var(--mango-ink);background:#FFF8E6;animation:pop .45s}
   .reel .e{font-size:34px}
+  .cashimg{display:inline-block;width:2.2em;height:auto;vertical-align:middle;border-radius:.14em;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .item .ie .cashimg{width:3.1em}
   .lvup{font-size:20px;color:var(--grape)}
   .conf{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:70;overflow:hidden}
   .ov .conf{position:fixed;z-index:0}
@@ -1123,7 +1125,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.06 19:05';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.07 12:40';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -1661,7 +1663,15 @@ var KINDS = [
 var SLOTS = [1,2,3,4,5,6,7,8,9,10, 1,2,3,4,8,10];
 var PICK_COUNT = SLOTS.length;
 function kindOf(i){ var id=SLOTS[i]; return KINDS.filter(function(k){ return k.id===id; })[0]; }
-function kindById(id){ return KINDS.filter(function(k){ return k.id===id; })[0]; }
+/* 💎 하준이가 뽑는 아이템 = FC모바일 캐시만 (보상 뽑기·페널티킥 상품 뽑기 모두). 금액은 아래에서 랜덤.
+   그림은 items/fc-cash-금액.png (아빠가 준 이미지에서 잘라 만듦). 금액을 바꾸려면 CASH_AMTS 만 고치고 같은 이름의 그림을 넣으면 된다.
+   (예전에 뽑아 둔 아이템은 KINDS 로 그대로 보인다) */
+var CASH_AMTS = [100, 200, 300, 400, 500];
+var CASH_KINDS = CASH_AMTS.map(function(w, i){
+  return {id:101+i, won:w, n:'FC모바일 캐시 '+w+'원', e:'<img class="cashimg" src="items/fc-cash-'+w+'.png" alt="FC모바일 캐시 '+w+'원">'};
+});
+function cashPick(){ return CASH_KINDS[Math.floor(Math.random()*CASH_KINDS.length)]; }
+function kindById(id){ return KINDS.concat(CASH_KINDS).filter(function(k){ return k.id===id; })[0]; }
 var DRAW_PRICE = 100;   /* 보상 뽑기 1회 = 별 100개 */
 
 /* ── ⚽ 페널티킥 게임 ──
@@ -3137,7 +3147,7 @@ function saveTest(id, score){
 function draws(){ return PROG.draws || []; }
 function drawReward(){
   if(walletStars() < DRAW_PRICE) return null;
-  var kind = KINDS[Math.floor(Math.random()*KINDS.length)];
+  var kind = cashPick();
   PROG.spent = spentStars() + DRAW_PRICE;
   if(!PROG.draws) PROG.draws = [];
   var rec = {id:'d'+Date.now()+'_'+Math.floor(Math.random()*1000), kid:kind.id, at:Date.now(), used:false};
@@ -3283,7 +3293,7 @@ function rewardPanel(){
   var drew = draws().length, unused = draws().filter(function(r){ return !r.used; }).length;
   var html = '<div class="card rw">'+
     '<h3>🎁 보상 뽑기</h3>'+
-    '<div class="sub">별 <b style="color:var(--berry-ink)">'+DRAW_PRICE+'개</b>로 랜덤 보상을 뽑아요! 뽑은 보상은 🎒 가방에 담겨요.<br>'+
+    '<div class="sub">별 <b style="color:var(--berry-ink)">'+DRAW_PRICE+'개</b>로 <b>FC모바일 캐시</b>(100~500원)를 뽑아요! 뽑은 캐시는 🎒 가방에 담겨요.<br>'+
       '지금 가진 별 <b>⭐ '+walletStars()+'</b> · 지금까지 뽑은 보상 <b>'+drew+'개</b>'+(drew?' (안 쓴 것 '+unused+'개)':'')+'</div>'+
     ruleStrip()+
     '<div class="bar" style="margin:10px 0 6px"><i style="width:'+Math.min(100,Math.round(walletStars()/DRAW_PRICE*100))+'%"></i></div>'+
@@ -4787,10 +4797,10 @@ function pkCrowd(sec){
   }catch(e){}
 }
 
-/* 🎁 상품 뽑기 릴 — 전체 상품(KINDS) 중에서 하나 */
+/* 🎁 상품 뽑기 릴 — FC모바일 캐시(CASH_KINDS) 중에서 하나 */
 function modalPrizeDraw(cb){
-  /* 전체 상품 = 페널티킥 전용(PK_PRIZES) + 일반 보상(KINDS) 모두 */
-  var POOL = PK_PRIZES.concat(KINDS.map(function(k){ return {id:'k'+k.id, e:k.e, n:k.n}; }));
+  /* 상품 = FC모바일 캐시 100~500원 중 하나 (예전 상품 PK_PRIZES·KINDS 는 이미 받은 것 보여 줄 때만) */
+  var POOL = CASH_KINDS.map(function(k){ return {id:'k'+k.id, e:k.e, n:k.n}; });   /* FC모바일 캐시만 */
   var got = POOL[Math.floor(Math.random()*POOL.length)];
   var ov = openMod(
     '<div style="font-size:50px">🎁</div>'+
@@ -4849,7 +4859,7 @@ function screenBag(){
       '<div style="display:flex;align-items:center;gap:12px">'+
         '<div style="font-size:38px">🎁</div>'+
         '<div style="flex:1"><b style="font-size:17px">보상 뽑기</b>'+
-          '<div class="muted">별 <b style="color:var(--berry-ink)">'+DRAW_PRICE+'개</b> → 랜덤 보상 <b>1개</b>!'+
+          '<div class="muted">별 <b style="color:var(--berry-ink)">'+DRAW_PRICE+'개</b> → <b>FC모바일 캐시</b> 100~500원 랜덤!'+
           '<br>별을 써도 <b>레벨은 안 내려가요</b>.</div></div>'+
       '</div>'+
       '<div class="bar" style="margin:10px 0 6px"><i style="width:'+Math.min(100,Math.round(walletStars()/DRAW_PRICE*100))+'%"></i></div>'+
@@ -10015,11 +10025,11 @@ function openMod(inner){
 }
 
 function modalReward(rw, cb){
-  var pool = KINDS;
+  var pool = CASH_KINDS;
   var ov = openMod(
     '<div style="font-size:54px">🎁</div>'+
     '<h2>보상 뽑기!</h2>'+
-    '<p>별 '+DRAW_PRICE+'개로 보상을 뽑아요!</p>'+
+    '<p>별 '+DRAW_PRICE+'개로 <b>FC모바일 캐시</b>를 뽑아요! (100~500원)</p>'+
     '<div class="reel" id="reel"><span class="e">❓</span><b>두구두구…</b></div>'+
     '<button class="btn primary wide" id="go" style="font-size:20px;padding:16px">뽑기!</button>'
   );
@@ -11665,7 +11675,7 @@ function screenSettings(){
         '• 얻은 보상은 하준이 <b>🎒 가방</b>에 아이템으로 들어갑니다. 실제로 해주신 뒤 아이템을 눌러 <b>사용함</b>으로 바꿔주세요.<br><br>'+
         '<b>⭐ 별 경제</b><br>'+
         '• 별은 <b>하나의 지갑</b>입니다. 뽑기도 카드도 <b>같은 별</b>을 씁니다.<br>'+
-        '• <b>🎁 보상 뽑기</b>: 별 '+DRAW_PRICE+'개 → 랜덤 보상 1개 (가방에서). 하준이가 직접 뽑습니다.<br>'+
+        '• <b>🎁 보상 뽑기</b>: 별 '+DRAW_PRICE+'개 → FC모바일 캐시 100~500원 중 랜덤 1개 (가방에서). 페널티킥 상품 뽑기도 FC모바일 캐시만 나와요.<br>'+
         '• 별 '+CARD_PRICE+'개 → 축구카드 1만원권 1장 (가방에서). 쓸 때 확인 창이 뜹니다. 별을 써도 레벨은 그대로입니다.<br>'+
         '• <b>🔥 콤보 보너스</b>: 브릭스 단어·단계 테스트에서 '+COMBO_PER+'연속 정답마다 별 1개 (한 시험 최대 '+COMBO_MAX+'개, 하루 최대 '+COMBO_DAILY_MAX+'개). 숫자는 <b>COMBO_PER · COMBO_MAX · COMBO_DAILY_MAX</b>.<br>'+
         '• <b>⚽ 페널티킥 레벨 보너스</b>: 레벨 1마다 골키퍼가 방향을 맞힐 확률이 '+(PK_LV_SKILL*100).toFixed(1)+'%p씩 내려가고, Lv.'+PK_LV_SHOT+'마다 슛 기회가 1번 늘어납니다 (<b>PK_LV_SKILL · PK_LV_SHOT</b>).<br>'+
