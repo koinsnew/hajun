@@ -1125,7 +1125,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.07 13:05';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.07 13:15';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -5044,6 +5044,8 @@ function screenBag(){
    ========================================================= */
 var DAD_OK = false;   /* 이번 세션에 아빠 확인을 통과했는지 (홈에서 리셋) */
 /* 아빠 확인이 필요한 동작을 감싼다. 이미 통과했으면 바로 실행. */
+/* 원서·콘텐츠 넣기·고치기는 비밀번호 없이 바로 연다 (아빠 요청). 지우기·별·가방·채점 고치기·설정은 계속 비밀번호. */
+function editOpen(cb){ cb(); }
 function needDad(cb, back, msg){
   if(DAD_OK){ cb(); return; }
   dadGate(function(){ DAD_OK = true; cb(); }, back, msg);
@@ -5334,13 +5336,13 @@ function screenQuizList(){
       '\ud83d\udd0a \ubb38\uc81c\ub97c \ub0bc \ub54c \ub73b\ud480\uc774\ub97c <b>\uc18c\ub9ac\ub85c \ub4e4\ub824</b>\uc90d\ub2c8\ub2e4.<br>\ub2e4 \ub9de\ucd94\uba74 \ub05d! \ub9c8\uc9c0\ub9c9\uae4c\uc9c0 \ud2c0\ub9b0 \uac74 \uc21c\uc11c\ub97c \uc11e\uc5b4 \ub2e4\uc2dc \ub0c5\ub2c8\ub2e4.</div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenQuizEdit(null); }, screenQuizList); };
-  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var q=quizById(this.dataset.ed); if(q) needDad(function(){ screenQuizEdit(q); }, screenQuizList); });
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenQuizEdit(null); }, screenQuizList); };
+  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var q=quizById(this.dataset.ed); if(q) editOpen(function(){ screenQuizEdit(q); }, screenQuizList); });
   on('.qzdel', function(ev){ ev.stopPropagation(); var q=quizById(this.dataset.rm); if(q) listDel('“'+q.title+'” 단어장을 지울까요? (받은 별은 그대로 남아요)', screenQuizList, function(done){ PROG.quizzes = quizzes().filter(function(x){ return x.id!==q.id; }); done(); }, q.id); });
   on('.qzbk', function(){
     var q = quizById(this.dataset.id);
     if(!q) return;
-    if(!q.items.length){ needDad(function(){ screenQuizEdit(q); }, screenQuizList); return; }
+    if(!q.items.length){ editOpen(function(){ screenQuizEdit(q); }, screenQuizList); return; }
     beep([700,900],.06); startQuiz(q);
   });
 }
@@ -6268,13 +6270,13 @@ function screenSentList(){
       '아빠가 책 사진을 넣으면 문장을 읽어서 채워 줘요.</div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenSentEdit(null); }, screenSentList); };
-  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var s=sentById(this.dataset.ed); if(s) needDad(function(){ screenSentEdit(s); }, screenSentList); });
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenSentEdit(null); }, screenSentList); };
+  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var s=sentById(this.dataset.ed); if(s) editOpen(function(){ screenSentEdit(s); }, screenSentList); });
   on('.qzdel', function(ev){ ev.stopPropagation(); var s=sentById(this.dataset.rm); if(s) listDel('“'+s.title+'” 문장 묶음을 지울까요? (받은 별은 그대로 남아요)', screenSentList, function(done){ PROG.sents = sents().filter(function(x){ return x.id!==s.id; }); done(); }, s.id); });
   on('.qzbk', function(){
     var s = sentById(this.dataset.id);
     if(!s) return;
-    if(!s.items.length){ needDad(function(){ screenSentEdit(s); }, screenSentList); return; }
+    if(!s.items.length){ editOpen(function(){ screenSentEdit(s); }, screenSentList); return; }
     beep([700,900],.06); startRead(s);
   });
 }
@@ -6582,9 +6584,9 @@ function screenMimemal(){
       '사진을 찍고 정답 영어 문장을 넣으면 문제가 돼요.</div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenMmEdit(null); }, screenMimemal); };
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenMmEdit(null); }, screenMimemal); };
   if(document.getElementById('play')) document.getElementById('play').onclick = function(){ beep([700,900],.06); startMimemal(); };
-  on('.qzedit[data-ed]', function(){ var m=mmById(this.dataset.ed); if(m) needDad(function(){ screenMmEdit(m); }, screenMimemal); });
+  on('.qzedit[data-ed]', function(){ var m=mmById(this.dataset.ed); if(m) editOpen(function(){ screenMmEdit(m); }, screenMimemal); });
   on('.qzdel', function(){ var m=mmById(this.dataset.rm); if(m) listDel('“'+(m.en || '이 문제')+'” 문제를 지울까요?', screenMimemal, function(done){ PROG.mimemal = mimemal().filter(function(x){ return x.id!==m.id; }); done(); }, m.id); });
 }
 
@@ -7752,8 +7754,8 @@ function screenOrigList(note){
   origSyncUp();
   document.getElementById('rwW').onclick = function(){ OG_READ = false; try{ localStorage.setItem('hajun_ogread', '0'); }catch(e){} beep([600],.05); screenOrigList(); };
   document.getElementById('rwR').onclick = function(){ OG_READ = true; try{ localStorage.setItem('hajun_ogread', '1'); }catch(e){} beep([600],.05); screenOrigList(); };
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenOrigEdit(null); }, screenOrigList); };
-  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var s = origById(this.dataset.ed); if(s) needDad(function(){ screenOrigEdit(s); }, screenOrigList); });
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenOrigEdit(null); }, screenOrigList); };
+  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var s = origById(this.dataset.ed); if(s) editOpen(function(){ screenOrigEdit(s); }, screenOrigList); });
   on('.qzdel', function(ev){ ev.stopPropagation(); var s = origById(this.dataset.rm); if(s) listDel('“'+s.title+'” 원서와 그림을 지울까요? (받은 별은 그대로 남아요)', screenOrigList, function(done){
     var keys = (s.items||[]).map(function(it){ return origKey(s.id, it.id); });
     origImgDel(keys, function(){ origSrvDel(keys, function(){ try{ origDraftDel('draft_'+s.id); }catch(e){} PROG.orig = origList().filter(function(x){ return x.id !== s.id; }); done(); }); });
@@ -7761,7 +7763,7 @@ function screenOrigList(note){
   on('.qzbk', function(){
     var s = origById(this.dataset.id);
     if(!s) return;
-    if(!(s.items||[]).length){ needDad(function(){ screenOrigEdit(s); }, screenOrigList); return; }
+    if(!(s.items||[]).length){ editOpen(function(){ screenOrigEdit(s); }, screenOrigList); return; }
     var pd = pendFind('orig:'+s.id);
     if(pd){ pendDraw(pd, function(){ screenOrigList(); }); return; }
     var run = origRunGet(s.id);
@@ -8447,7 +8449,7 @@ function screenSpecials(){
   if(document.getElementById('unhidesp')) document.getElementById('unhidesp').onclick = function(){
     PROG.hiddenSpecs = []; saveProgress(); toast('↩️'); screenSpecials();
   };
-  document.getElementById('addp').onclick = function(){ needDad(screenAddPaper, screenSpecials); };
+  document.getElementById('addp').onclick = function(){ editOpen(screenAddPaper, screenSpecials); };
 }
 function specHidden(id){ return (PROG.hiddenSpecs||[]).indexOf(id) >= 0; }
 
@@ -8676,7 +8678,7 @@ function screenPaper(b){
       if(n>=1 && n<=b.pages){ i=n-1; draw(); }
     };
     document.getElementById('no').onclick = function(){ beep([300],.1); toast('💪'); };
-    document.getElementById('edlines').onclick = function(){ stopAll(); needDad(editLines, function(){ screenPaper(b); }); };
+    document.getElementById('edlines').onclick = function(){ stopAll(); editOpen(editLines, function(){ screenPaper(b); }); };
     document.getElementById('ok').onclick = function(){
       okSound(); toast('⭕'); stopAll();
       if(i+1 > b.read){ b.read = i+1; saveProgress(); }
@@ -10360,12 +10362,12 @@ function screenVocList(){
   html += '<div class="row" style="margin-top:6px"><button class="btn primary" id="add" style="flex:1">➕ 단어·숙어 묶음 만들기</button></div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenVocEdit(null); }, screenVocList); };
-  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var v = vocById(this.dataset.ed); if(v) needDad(function(){ screenVocEdit(v); }, screenVocList); });
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenVocEdit(null); }, screenVocList); };
+  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var v = vocById(this.dataset.ed); if(v) editOpen(function(){ screenVocEdit(v); }, screenVocList); });
   on('.qzdel', function(ev){ ev.stopPropagation(); var v = vocById(this.dataset.rm); if(v) listDel('“'+v.title+'” 묶음을 지울까요? (받은 별은 그대로 남아요)', screenVocList, function(done){ PROG.vocs = vocs().filter(function(x){ return x.id !== v.id; }); done(); }, v.id); });
   on('.qzbk', function(){
     var v = vocById(this.dataset.id); if(!v) return;
-    if(!v.items.length){ needDad(function(){ screenVocEdit(v); }, screenVocList); return; }
+    if(!v.items.length){ editOpen(function(){ screenVocEdit(v); }, screenVocList); return; }
     beep([700,900],.06); screenVocStart(v);
   });
 }
@@ -10782,12 +10784,12 @@ function screenSblList(){
   html += '<div class="row" style="margin-top:6px"><button class="btn primary" id="add" style="flex:1">➕ 문장 묶음 만들기 (문제지 사진)</button></div>';
   app.innerHTML = html;
   document.getElementById('back').onclick = screenHome;
-  document.getElementById('add').onclick = function(){ needDad(function(){ screenSblEdit(null); }, screenSblList); };
-  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var v = sblById(this.dataset.ed); if(v) needDad(function(){ screenSblEdit(v); }, screenSblList); });
+  document.getElementById('add').onclick = function(){ editOpen(function(){ screenSblEdit(null); }, screenSblList); };
+  on('.qzedit[data-ed]', function(ev){ ev.stopPropagation(); var v = sblById(this.dataset.ed); if(v) editOpen(function(){ screenSblEdit(v); }, screenSblList); });
   on('.qzdel', function(ev){ ev.stopPropagation(); var v = sblById(this.dataset.rm); if(v) listDel('“'+v.title+'” 묶음을 지울까요? (받은 별은 그대로 남아요)', screenSblList, function(done){ PROG.sblanks = sbls().filter(function(x){ return x.id !== v.id; }); done(); }, v.id); });
   on('.qzbk', function(){
     var v = sblById(this.dataset.id); if(!v) return;
-    if(!v.items.length){ needDad(function(){ screenSblEdit(v); }, screenSblList); return; }
+    if(!v.items.length){ editOpen(function(){ screenSblEdit(v); }, screenSblList); return; }
     beep([700,900],.06); screenSblStart(v);
   });
 }
