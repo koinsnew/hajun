@@ -1125,7 +1125,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.07 12:40';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.07 12:50';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -1670,6 +1670,8 @@ var CASH_AMTS = [100, 200, 300, 400, 500];
 var CASH_KINDS = CASH_AMTS.map(function(w, i){
   return {id:101+i, won:w, n:'FC모바일 캐시 '+w+'원', e:'<img class="cashimg" src="items/fc-cash-'+w+'.png" alt="FC모바일 캐시 '+w+'원">'};
 });
+/* 아직 안 쓴 FC모바일 캐시 합계(원) — 가방·홈 위쪽에 보여 준다 */
+function cashWon(){ return (PROG.draws || []).reduce(function(a, r){ var k = !r.used && kindById(r.kid); return a + (k && k.won ? k.won : 0); }, 0); }
 function cashPick(){ return CASH_KINDS[Math.floor(Math.random()*CASH_KINDS.length)]; }
 function kindById(id){ return KINDS.concat(CASH_KINDS).filter(function(k){ return k.id===id; })[0]; }
 var DRAW_PRICE = 100;   /* 보상 뽑기 1회 = 별 100개 */
@@ -3024,7 +3026,7 @@ function specStars(){ var s = PROG.spec || {}, n = 0; for(var k in s){ var r = s
 var DAD_PIN = '2353';      /* 아빠 비밀번호 — 바꾸시려면 이 줄만 고치세요 */
 var MAX_BONUS = 5;         /* 한 번에 줄 수 있는 최대 별 — 바꾸시려면 이 숫자만 */
 var BONUS_STARS = 5;       /* 처음 골라져 있는 개수 */
-var CARD_PRICE = 100;      /* 축구카드 1장 값 */
+var CARD_PRICE = 100;      /* 🎰 아이템 바꾸기 1회 값 (FC모바일 캐시 랜덤 뽑기, 예전 축구카드 값) */
 function bonusStars(){ return (PROG.bonus||[]).reduce(function(a,b){ return a+b.n; }, 0); }
 function giveBonus(n, memo){
   n = Math.max(1, Math.min(MAX_BONUS, parseInt(n, 10) || 1));   /* 1~5개로 제한 */
@@ -3145,10 +3147,11 @@ function saveTest(id, score){
    예전에는 단계 16칸을 자동으로 뽑았지만, 이제 하준이가 별을 써서 직접 뽑는다.
    뽑은 보상은 PROG.draws 배열에 차곡차곡 쌓인다. */
 function draws(){ return PROG.draws || []; }
-function drawReward(){
-  if(walletStars() < DRAW_PRICE) return null;
+function drawReward(price){
+  price = price || DRAW_PRICE;
+  if(walletStars() < price) return null;
   var kind = cashPick();
-  PROG.spent = spentStars() + DRAW_PRICE;
+  PROG.spent = spentStars() + price;
   if(!PROG.draws) PROG.draws = [];
   var rec = {id:'d'+Date.now()+'_'+Math.floor(Math.random()*1000), kid:kind.id, at:Date.now(), used:false};
   PROG.draws.push(rec);
@@ -3324,7 +3327,7 @@ function screenHome(){
     '<div class="wallet">'+
       '<div class="wcard"><b>⭐ '+walletStars()+'</b><small>지금 가진 별</small></div>'+
       '<div class="wcard"><b style="color:var(--grape)">'+(lvProg().max ? '🏆' : lvProg().left)+'</b><small>'+(lvProg().max ? '최고 레벨!' : '다음 레벨까지')+'</small></div>'+
-      '<div class="wcard"><b style="color:#16A34A">'+cards().length+'</b><small>축구카드</small></div>'+
+      '<div class="wcard"><b style="color:#16A34A">'+cashWon()+'<span style="font-size:.6em">원</span></b><small>FC모바일 캐시</small></div>'+
     '</div>'+
     todayHtml()+
     '<div class="homehd">✏️ 시험</div>'+
@@ -4852,7 +4855,7 @@ function screenBag(){
     '<div class="wallet">'+
       '<button class="wcard" id="wAdj" style="cursor:pointer;font:inherit;border:0"><b>⭐ '+walletStars()+'</b><small>지금 가진 별 ✏️</small></button>'+
       '<div class="wcard"><b style="color:var(--grape)">'+(lvProg().max ? '🏆' : lvProg().left)+'</b><small>'+(lvProg().max ? '최고 레벨!' : '다음 레벨까지')+'</small></div>'+
-      '<div class="wcard"><b style="color:#16A34A">'+cards().length+'</b><small>축구카드</small></div>'+
+      '<div class="wcard"><b style="color:#16A34A">'+cashWon()+'<span style="font-size:.6em">원</span></b><small>FC모바일 캐시</small></div>'+
     '</div>'+
     /* 보상 뽑기 (별 100개) */
     '<div class="card" style="margin-bottom:12px;background:linear-gradient(135deg,#EEF2FF,#FCE7F3)">'+
@@ -4867,24 +4870,24 @@ function screenBag(){
         ? '<button class="btn primary wide" id="draw" style="font-size:18px">🎁 지금 뽑기! (별 '+DRAW_PRICE+')</button>'
         : '<div class="muted" style="text-align:center">별 <b>'+(DRAW_PRICE-walletStars())+'개</b> 더 모으면 뽑을 수 있어요!</div>')+
     '</div>'+
-    /* 축구카드 상점 */
+    /* 아이템 바꾸기 — 별 CARD_PRICE개로 FC모바일 캐시 랜덤 뽑기 (예전 '축구카드 바꾸기') */
     '<div class="card" style="margin-bottom:12px">'+
       '<div style="display:flex;align-items:center;gap:12px">'+
-        '<div style="font-size:38px">🃏</div>'+
-        '<div style="flex:1"><b style="font-size:17px">축구카드 바꾸기</b>'+
-          '<div class="muted">별 <b style="color:var(--berry-ink)">'+CARD_PRICE+'개</b> → 축구카드 1만원권 <b>1장</b>'+
+        '<div style="font-size:38px">'+CASH_KINDS[CASH_KINDS.length-1].e+'</div>'+
+        '<div style="flex:1"><b style="font-size:17px">아이템 바꾸기</b>'+
+          '<div class="muted">별 <b style="color:var(--berry-ink)">'+CARD_PRICE+'개</b> → <b>FC모바일 캐시</b> 100~500원 랜덤 뽑기!'+
           '<br>별을 써도 <b>레벨은 안 내려가요</b>.</div></div>'+
       '</div>'+
       '<div class="bar" style="margin:10px 0 6px"><i style="width:'+Math.min(100,Math.round(walletStars()/CARD_PRICE*100))+'%"></i></div>'+
       (walletStars()>=CARD_PRICE
-        ? '<button class="btn go wide" id="buy" style="font-size:18px">🃏 지금 바꾸기!</button>'
-        : '<div class="muted" style="text-align:center">별 <b>'+(CARD_PRICE-walletStars())+'개</b> 더 모으면 바꿀 수 있어요!</div>')+
+        ? '<button class="btn go wide" id="buy" style="font-size:18px">🎰 지금 뽑기! (별 '+CARD_PRICE+')</button>'
+        : '<div class="muted" style="text-align:center">별 <b>'+(CARD_PRICE-walletStars())+'개</b> 더 모으면 뽑을 수 있어요!</div>')+
     '</div>'+
     '<div class="sechd" style="display:flex;align-items:center;gap:8px">🎁 얻은 아이템 <span style="font-size:13px;flex:1">· '+(BAG_PICK ? '지울 아이템을 눌러 골라요' : '눌러서 사용 표시')+'</span>'+
       (its.length && !BAG_PICK ? '<button class="btn" id="pickOn" style="padding:6px 12px;font-size:14px">☑️ 골라서 지우기</button>' : '')+'</div>';
   if(!its.length){
     html += '<div class="card" style="text-align:center"><div style="font-size:44px">🎒</div>'+
-      '<div class="muted" style="margin-top:6px">아직 비었어요.<br>테스트를 통과하거나 별을 모아 카드로 바꿔보세요!</div></div>';
+      '<div class="muted" style="margin-top:6px">아직 비었어요.<br>별을 모아 FC모바일 캐시를 뽑아 보세요!</div></div>';
   } else {
     html += '<div class="igrid">'+ its.map(function(x){
       var sel = BAG_PICK && BAG_PICK[x.key];
@@ -4964,26 +4967,21 @@ function screenBag(){
     var after = walletStars() - CARD_PRICE;
     var ask = openMod(
       '<div style="font-size:54px">🤔</div>'+
-      '<h2>정말 바꿀까?</h2>'+
-      '<p>카드를 사면 별이 <b>'+CARD_PRICE+'개</b> 줄어요.</p>'+
+      '<h2>정말 뽑을까?</h2>'+
+      '<p>뽑으면 별이 <b>'+CARD_PRICE+'개</b> 줄어요.<br><b>FC모바일 캐시</b> 100~500원 중 하나가 나와요!</p>'+
       '<div class="card" style="text-align:left;background:#FFF6DF;margin-bottom:14px;line-height:1.9">'+
         '⭐ 지금 가진 별 <b>'+walletStars()+'</b> → <b style="color:var(--berry-ink)">'+after+'</b><br>'+
         '⬆️ 레벨은 그대로예요 (Lv.'+heroLv()+')'+
       '</div>'+
-      '<button class="btn go wide" id="yes" style="font-size:19px;padding:16px;margin-bottom:9px">🃏 카드 살래!</button>'+
+      '<button class="btn go wide" id="yes" style="font-size:19px;padding:16px;margin-bottom:9px">🎰 뽑을래!</button>'+
       '<button class="btn wide" id="no">아니야, 별 모을래</button>');
     ask.querySelector('#no').onclick = function(){ beep([500],.06); ask.remove(); };
     ask.querySelector('#yes').onclick = function(){ ask.remove(); doBuy(); };
   };
-  function doBuy(){
-    if(!buyCard()){ noSound(); return; }
-    starSound(); confetti(24);
-    var ov = openMod('<div style="font-size:60px">🃏</div><h2>축구카드 획득!</h2>'+
-      '<p>별 '+CARD_PRICE+'개를 썼어요.<br>남은 별 <b>⭐ '+walletStars()+'</b>'+
-      '</p>'+
-      '<div class="reel hit"><span class="e">🃏</span><b>축구카드 ×'+cards().length+'</b></div>'+
-      '<button class="btn primary wide" id="ok" style="font-size:19px;padding:16px">야호! 🎉</button>');
-    ov.querySelector('#ok').onclick = function(){ ov.remove(); screenBag(); };
+  function doBuy(){   /* 아이템 바꾸기 = FC모바일 캐시 랜덤 뽑기 */
+    var got = drawReward(CARD_PRICE);
+    if(!got){ noSound(); return; }
+    modalReward(got.kind, function(){ checkLevelUp(function(){ screenBag(); }); }, CARD_PRICE);
   }
   /* 영구 삭제: 아빠 비밀번호 → 한 번 더 확인 → 가방에서 없앰 */
   function askDel(list){
@@ -10024,12 +10022,12 @@ function openMod(inner){
   return ov;
 }
 
-function modalReward(rw, cb){
+function modalReward(rw, cb, price){
   var pool = CASH_KINDS;
   var ov = openMod(
     '<div style="font-size:54px">🎁</div>'+
     '<h2>보상 뽑기!</h2>'+
-    '<p>별 '+DRAW_PRICE+'개로 <b>FC모바일 캐시</b>를 뽑아요! (100~500원)</p>'+
+    '<p>별 '+(price || DRAW_PRICE)+'개로 <b>FC모바일 캐시</b>를 뽑아요! (100~500원)</p>'+
     '<div class="reel" id="reel"><span class="e">❓</span><b>두구두구…</b></div>'+
     '<button class="btn primary wide" id="go" style="font-size:20px;padding:16px">뽑기!</button>'
   );
@@ -11676,7 +11674,7 @@ function screenSettings(){
         '<b>⭐ 별 경제</b><br>'+
         '• 별은 <b>하나의 지갑</b>입니다. 뽑기도 카드도 <b>같은 별</b>을 씁니다.<br>'+
         '• <b>🎁 보상 뽑기</b>: 별 '+DRAW_PRICE+'개 → FC모바일 캐시 100~500원 중 랜덤 1개 (가방에서). 페널티킥 상품 뽑기도 FC모바일 캐시만 나와요.<br>'+
-        '• 별 '+CARD_PRICE+'개 → 축구카드 1만원권 1장 (가방에서). 쓸 때 확인 창이 뜹니다. 별을 써도 레벨은 그대로입니다.<br>'+
+        '• <b>🎰 아이템 바꾸기</b>: 별 '+CARD_PRICE+'개 → FC모바일 캐시 100~500원 랜덤 1개 (가방에서). 별을 써도 레벨은 그대로입니다.<br>'+
         '• <b>🔥 콤보 보너스</b>: 브릭스 단어·단계 테스트에서 '+COMBO_PER+'연속 정답마다 별 1개 (한 시험 최대 '+COMBO_MAX+'개, 하루 최대 '+COMBO_DAILY_MAX+'개). 숫자는 <b>COMBO_PER · COMBO_MAX · COMBO_DAILY_MAX</b>.<br>'+
         '• <b>⚽ 페널티킥 레벨 보너스</b>: 레벨 1마다 골키퍼가 방향을 맞힐 확률이 '+(PK_LV_SKILL*100).toFixed(1)+'%p씩 내려가고, Lv.'+PK_LV_SHOT+'마다 슛 기회가 1번 늘어납니다 (<b>PK_LV_SKILL · PK_LV_SHOT</b>).<br>'+
         '• <b>👨 아빠가 별 주기</b>: 아빠 비밀번호를 넣고 · 잘한 만큼 <b>⭐1~'+MAX_BONUS+'개</b>를 골라서 주세요. 언제 뭘 잘했는지 기록이 남습니다.<br>'+
