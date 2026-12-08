@@ -1125,7 +1125,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.07 13:45';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.08 22:00';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -3407,7 +3407,7 @@ function screenHome(){
     '</button>'+
     '<button class="testbtn" id="pkbig" style="margin:0 0 12px">'+
       '<div class="ico">⚽</div>'+
-      '<div class="t"><b>페널티킥 게임</b><small>별 '+PK_PRICE+'개로 도전 · '+pkShots()+'번 차서 '+PK_WIN_NEED+'골! · 상품 '+pkPrizes().length+'개</small></div>'+
+      '<div class="t"><b>페널티킥 게임</b><small>별 '+PK_PRICE+'개로 도전 · '+pkShots()+'번 차서 '+PK_WIN_NEED+'골! · 이기면 상품 1개</small></div>'+
       '<div style="font-size:22px">▶</div>'+
     '</button>'+
     '<button class="testbtn" id="dadbtn" style="margin:0 0 12px">'+
@@ -4068,7 +4068,7 @@ function screenPKGame(){
         '<div class="big">'+(won?'🏆':'😅')+'</div>'+
         '<h2>'+(won?'승리!':'아쉬워요!')+'</h2>'+
         '<p>'+pkShots()+'번 차서 <b>'+goals+'골</b>을 넣었어요!<br>'+
-          (won ? '<b style="color:var(--melon-ink)">'+PK_WIN_NEED+'골 이상 성공! 상품을 뽑으세요! 🎁</b>'
+          (won ? '<b style="color:var(--melon-ink)">'+PK_WIN_NEED+'골 이상 성공! 상품 <u>1개</u>를 뽑으세요! 🎁</b>'
                : PK_WIN_NEED+'골 이상 넣으면 상품을 받아요. 다시 도전해봐요!')+'</p>'+
         '<div class="card" style="margin-bottom:12px;font-size:16px;line-height:1.9">'+
           kinds.map(function(k, i){ return (i+1)+'번 '+PK_KIND_TXT[k]; }).join('<br>')+
@@ -4082,7 +4082,11 @@ function screenPKGame(){
         '<button class="btn primary wide" id="retry" style="margin-bottom:10px">🔁 다시 도전 (별 '+PK_PRICE+'개)</button>'+
         '<button class="btn go wide" id="home">🏠 그만하기</button>'+
       '</div>';
+    /* 한 판에 상품은 1개만: 버튼은 한 번 누르면 사라지고, 여러 번 눌러도 뽑기 창은 한 번만 */
+    var pzOnce = false;
     if(document.getElementById('pzdraw')) document.getElementById('pzdraw').onclick = function(){
+      if(pzOnce) return; pzOnce = true;
+      this.style.display = 'none';
       modalPrizeDraw(function(pz){
         if(!PROG.prizes) PROG.prizes = [];
         PROG.prizes.push({id:'z'+Date.now(), pid:pz.id, at:Date.now(), used:false});
