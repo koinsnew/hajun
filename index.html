@@ -1125,7 +1125,7 @@ window.addEventListener('unhandledrejection', function(e){ ERRS.push('promise: '
    ★ 앱스스크립트 API 주소 (배포 > 웹 앱의 /exec 주소) ★
    화면(이 파일)은 GitHub가, 데이터·로그인(진도)·발음은 아래 주소의 앱스스크립트가 담당합니다.
    ══════════════════════════════════════════════════════ */
-var APP_VERSION = '2026.12.08 22:00';   /* 이 화면 파일의 버전 — 진단에서 확인 */
+var APP_VERSION = '2026.12.08 22:20';   /* 이 화면 파일의 버전 — 진단에서 확인 */
 var GAS_URL = 'https://script.google.com/macros/s/AKfycbxgOsQMYfd42DaocuVEGVkxWi9ozWbJkJrj-ZkjMVaeNDey9NqSKjU0nZ5LMuBNw5V_/exec';
 
 var OFFLINE = false;   /* 서버(앱스스크립트 API)와 연결이 안 된 상태 */
@@ -1682,14 +1682,20 @@ var DRAW_PRICE = 100;   /* 보상 뽑기 1회 = 별 100개 */
 var PK_PRICE = 50;      /* 도전 1회에 드는 별 */
 var PK_SHOTS = 5;       /* 총 슛 횟수 */
 var PK_WIN_NEED = 3;    /* 상품 받는 최소 골 수 */
-var PK_LV_SKILL = 0.003;   /* 레벨 1마다 골키퍼가 방향을 맞힐 확률이 이만큼 내려간다 (Lv.50이면 −0.15) */
+/* 🧤 골키퍼 실력은 레벨에 따라: 레벨이 낮으면 잘 막고, 높을수록 못 막는다. [Lv.0, Lv.50, Lv.100] 사이는 고르게 바뀜
+   PK_SKILL_LV: 공 방향을 맞혀 몸을 날릴 확률 · PK_REACH_LV: 방향을 맞혔을 때 손이 닿는 거리(m, 골대 가운데에서) */
+var PK_SKILL_LV = [0.75, 0.45, 0.15];
+var PK_REACH_LV = [3.9, 3.2, 2.3];
+var PK_LV_SKILL = 0.003;   /* (예전 값 — 지금은 위 표를 쓴다) */
 var PK_LV_SHOT = 25;       /* 이 레벨마다 슛 기회 +1 (Lv.25 → 6번, Lv.50 → 7번) */
-function pkSkill(){ return Math.max(0.3, PK_KEEPER_SKILL - PK_LV_SKILL*heroLv()); }
+function pkLvMix(t){ var lv = Math.max(0, Math.min(LV_MAX, heroLv())); return lv <= LV_MID ? t[0] + (t[1]-t[0])*lv/LV_MID : t[1] + (t[2]-t[1])*(lv-LV_MID)/(LV_MAX-LV_MID); }
+function pkSkill(){ return pkLvMix(PK_SKILL_LV); }
+function pkReach(){ return pkLvMix(PK_REACH_LV); }
 function pkShots(){ return PK_SHOTS + Math.floor(heroLv()/PK_LV_SHOT); }
 function pkLvBonus(){
-  var lv = heroLv(), cut = Math.round((PK_KEEPER_SKILL - pkSkill())*100), ex = pkShots() - PK_SHOTS;
-  if(!cut && !ex) return '';
-  return '⬆️ <b>Lv.'+lv+' 보너스</b>: '+[cut ? '골키퍼가 '+cut+'% 덜 막아요' : '', ex ? '슛 기회 +'+ex+'번' : ''].filter(Boolean).join(' · ');
+  var lv = heroLv(), cut = Math.round((PK_SKILL_LV[0] - pkSkill())*100), ex = pkShots() - PK_SHOTS;
+  if(!cut && !ex) return '🧤 <b>Lv.'+lv+'</b>: 골키퍼가 아주 잘 막아요! 레벨이 오를수록 골키퍼가 약해져요.';
+  return '⬆️ <b>Lv.'+lv+' 보너스</b>: '+[cut ? '골키퍼가 방향을 '+cut+'% 덜 맞히고 손이 덜 닿아요' : '', ex ? '슛 기회 +'+ex+'번' : ''].filter(Boolean).join(' · ');
 }
 var PK_REACH = 3.5;        /* 페널티킥: 골키퍼가 방향을 맞혔을 때 손이 닿는 거리(m). 이보다 먼 구석은 방향을 읽혀도 골 */
 /* ── ⚽ 프리킥 게임 ──
@@ -4320,8 +4326,9 @@ function kick3d(cv, mode, onResult){
       if(pl.guess) dir = side; else { var o = [-1,0,1].filter(function(v){ return v !== side; }); dir = o[Math.floor(Math.random()*o.length)]; }
       if(pl.guess){
         var ddx = Math.abs(cr.x), ddy = Math.max(0, cr.y - 1.1)*1.5, dd = Math.sqrt(ddx*ddx + ddy*ddy);
-        pl.save = onT && dd < PK_REACH;
-        var q2 = pl.save ? 1 : Math.min(1, PK_REACH/Math.max(0.01, dd))*0.88;
+        var RCH = pkReach();
+        pl.save = onT && dd < RCH;
+        var q2 = pl.save ? 1 : Math.min(1, RCH/Math.max(0.01, dd))*0.88;
         pl.hx = cr.x*q2; pl.hy = 1.1 + (cr.y - 1.1)*q2;
       } else { pl.hx = dir*2.4; pl.hy = dir ? 0.9 : 1.3; }
     }
@@ -11660,7 +11667,7 @@ function screenSettings(){
         '• 별은 <b>하나의 지갑</b>입니다. 뽑기는 모두 <b>같은 별</b>을 씁니다.<br>'+
         '• <b>🎁 보상 뽑기</b>: 별 '+DRAW_PRICE+'개 → FC모바일 캐시 랜덤 1개 (가방에서). 페널티킥 상품 뽑기도 FC모바일 캐시만 나와요.<br>'+
         '• <b>🔥 콤보 보너스</b>: 브릭스 단어·단계 테스트에서 '+COMBO_PER+'연속 정답마다 별 1개 (한 시험 최대 '+COMBO_MAX+'개, 하루 최대 '+COMBO_DAILY_MAX+'개). 숫자는 <b>COMBO_PER · COMBO_MAX · COMBO_DAILY_MAX</b>.<br>'+
-        '• <b>⚽ 페널티킥 레벨 보너스</b>: 레벨 1마다 골키퍼가 방향을 맞힐 확률이 '+(PK_LV_SKILL*100).toFixed(1)+'%p씩 내려가고, Lv.'+PK_LV_SHOT+'마다 슛 기회가 1번 늘어납니다 (<b>PK_LV_SKILL · PK_LV_SHOT</b>).<br>'+
+        '• <b>⚽ 페널티킥 레벨 보너스</b>: 골키퍼가 방향을 맞힐 확률이 Lv.0 '+Math.round(PK_SKILL_LV[0]*100)+'% → Lv.50 '+Math.round(PK_SKILL_LV[1]*100)+'% → Lv.100 '+Math.round(PK_SKILL_LV[2]*100)+'%로 내려가고 손이 닿는 거리도 줄어들어요. Lv.'+PK_LV_SHOT+'마다 슛 기회가 1번 늘어납니다 (<b>PK_LV_SKILL · PK_LV_SHOT</b>).<br>'+
         '• <b>👨 아빠가 별 주기</b>: 아빠 비밀번호를 넣고 · 잘한 만큼 <b>⭐1~'+MAX_BONUS+'개</b>를 골라서 주세요. 언제 뭘 잘했는지 기록이 남습니다.<br>'+
         '• 비밀번호·최대 별·뽑기 값을 바꾸시려면 Index.html의 <b>DAD_PIN · MAX_BONUS · DRAW_PRICE</b>를 고치세요.'+
       '</div>'+
